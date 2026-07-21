@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HoloPrep VR - Futuristic Placement Interview Simulator</title>
+  
+  <!-- A-Frame VR Library -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+
+  <!-- Embed Premium Styles -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&display=swap');
+
+    :root {
+      --neon-cyan: #00f0ff;
+      --neon-magenta: #ff007f;
+      --neon-purple: #9d4edd;
+      --bg-dark: #030312;
+      --bg-glass: rgba(10, 15, 30, 0.7);
+      --border-glass: rgba(0, 240, 255, 0.15);
+      --font-display: 'Orbitron', sans-serif;
+      --font-body: 'Rajdhani', sans-serif;
+      --glow-cyan: 0 0 10px rgba(0, 240, 255, 0.5), 0 0 20px rgba(0, 240, 255, 0.2);
+      --glow-magenta: 0 0 10px rgba(255, 0, 127, 0.5), 0 0 20px rgba(255, 0, 127, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: #ffffff;
+      font-family: var(--font-body);
+      font-size: 18px;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.2);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--neon-cyan);
+      border-radius: 3px;
+    }
+
+    .glass-panel {
+      background: var(--bg-glass);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .glass-panel:hover {
+      border-color: rgba(0, 240, 255, 0.3);
+      box-shadow: 0 8px 32px 0 rgba(0, 240, 255, 0.1);
+    }
+
+    #hud-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 10;
+      pointer-events: none;
+      display: grid;
+      grid-template-rows: 80px 1fr 180px;
+      grid-template-columns: 320px 1fr 320px;
+      padding: 20px;
+      gap: 20px;
+      box-sizing: border-box;
+    }
+
+    .interactive-hud {
+      pointer-events: auto;
+    }
+
+    header.hud-header {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 25px;
+      border-bottom: 2px solid rgba(0, 240, 255, 0.25);
+      box-shadow: 0 4px 20px rgba(0, 240, 255, 0.05);
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--neon-cyan);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--glow-cyan);
+      animation: pulse-border 2s infinite alternate;
+    }
+
+    .logo-dot {
+      width: 10px;
+      height: 10px;
+      background-color: var(--neon-cyan);
+      border-radius: 50%;
+    }
+
+    .logo-text {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 24px;
+      letter-spacing: 2px;
+      background: linear-gradient(to right, #ffffff, var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .system-status {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-family: var(--font-display);
+      font-size: 13px;
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--neon-cyan);
+      box-shadow: var(--glow-cyan);
+    }
+
+    .status-indicator.pulse {
+      animation: blink 1s infinite alternate;
+    }
+
+    .status-indicator.ready {
+      background-color: #10b981;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+    }
+
+    .status-indicator.active {
+      background-color: var(--neon-magenta);
+      box-shadow: 0 0 8px rgba(255, 0, 127, 0.6);
+    }
+
+    .left-panel {
+      grid-column: 1;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      padding: 20px;
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--neon-cyan);
+      border-left: 3px solid var(--neon-cyan);
+      padding-left: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    .biometric-widget {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .widget-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #a0aec0;
+      font-family: var(--font-display);
+    }
+
+    .widget-value-container {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .widget-value {
+      font-size: 28px;
+      font-weight: 800;
+      font-family: var(--font-display);
+      color: #ffffff;
+    }
+
+    .widget-unit {
+      font-size: 14px;
+      color: #a0aec0;
+    }
+
+    .heart-wave-canvas {
+      width: 100%;
+      height: 40px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.1);
+    }
+
+    .stress-meter-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .stress-meter-fill {
+      height: 100%;
+      width: 45%;
+      background: linear-gradient(to right, var(--neon-cyan), var(--neon-magenta));
+      border-radius: 3px;
+      transition: width 0.5s ease;
+    }
+
+    .right-panel {
+      grid-column: 3;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      padding: 20px;
+    }
+
+    .telemetry-widget {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .timer-circle {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      margin: 10px auto;
+    }
+
+    .timer-svg {
+      transform: rotate(-90deg);
+      width: 100%;
+      height: 100%;
+    }
+
+    .timer-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.05);
+      stroke-width: 8;
+    }
+
+    .timer-fill {
+      fill: none;
+      stroke: var(--neon-cyan);
+      stroke-width: 8;
+      stroke-dasharray: 314;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 1s linear, stroke 0.5s ease;
+      stroke-linecap: round;
+    }
+
+    .timer-text-container {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .timer-value {
+      font-size: 24px;
+      font-weight: 800;
+      font-family: var(--font-display);
+    }
+
+    .timer-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: #a0aec0;
+      font-family: var(--font-display);
+    }
+
+    .filler-words-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .filler-pill {
+      padding: 5px 8px;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .filler-count {
+      font-weight: bold;
+      color: var(--neon-magenta);
+    }
+
+    .bottom-panel {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      padding: 15px 25px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .console-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-display);
+      font-size: 13px;
+    }
+
+    .interviewer-bubble {
+      background: rgba(157, 78, 221, 0.15);
+      border: 1px solid var(--neon-purple);
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 18px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      text-shadow: 0 0 10px rgba(157, 78, 221, 0.3);
+    }
+
+    .input-console-row {
+      display: flex;
+      gap: 15px;
+      align-items: center;
+      width: 100%;
+    }
+
+    .voice-input-indicator {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid var(--neon-cyan);
+      background: rgba(0, 240, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: var(--glow-cyan);
+    }
+
+    .voice-input-indicator.listening {
+      background: rgba(255, 0, 127, 0.2);
+      border-color: var(--neon-magenta);
+      box-shadow: var(--glow-magenta);
+      animation: pulse-mic 1.5s infinite;
+    }
+
+    .voice-input-indicator svg {
+      width: 20px;
+      height: 20px;
+      fill: #ffffff;
+      transition: fill 0.3s ease;
+    }
+
+    .voice-input-indicator.listening svg {
+      fill: var(--neon-magenta);
+    }
+
+    .speech-transcript-box {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 10px 15px;
+      min-height: 45px;
+      max-height: 45px;
+      display: flex;
+      align-items: center;
+      font-size: 16px;
+      overflow-y: auto;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .speech-transcript-box:empty::before {
+      content: "Speech transcription feed... Tap mic to speak or use text fallback";
+      color: rgba(255, 255, 255, 0.35);
+      font-style: italic;
+    }
+
+    .text-fallback-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      border-radius: 8px;
+      padding: 10px 15px;
+      height: 45px;
+      color: #ffffff;
+      font-family: var(--font-body);
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.3s ease;
+    }
+
+    .text-fallback-input:focus {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.15);
+    }
+
+    .cyber-button {
+      height: 45px;
+      padding: 0 25px;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.15) 0%, rgba(157, 78, 221, 0.15) 100%);
+      border: 1px solid var(--neon-cyan);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-weight: bold;
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .cyber-button::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(
+        120deg,
+        transparent,
+        rgba(0, 240, 255, 0.4),
+        transparent
+      );
+      transition: all 0.6s ease;
+    }
+
+    .cyber-button:hover::before {
+      left: 100%;
+    }
+
+    .cyber-button:hover {
+      box-shadow: var(--glow-cyan);
+      text-shadow: 0 0 5px #ffffff;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.25) 0%, rgba(157, 78, 221, 0.25) 100%);
+    }
+
+    .cyber-button:active {
+      transform: scale(0.97);
+    }
+
+    .cyber-button.secondary {
+      border-color: var(--neon-purple);
+    }
+
+    .cyber-button.secondary:hover {
+      box-shadow: 0 0 15px rgba(157, 78, 221, 0.4);
+    }
+
+    .hud-alert-center {
+      position: absolute;
+      top: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      font-family: var(--font-display);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      padding: 8px 24px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+    }
+
+    .hud-alert-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--neon-cyan);
+    }
+
+    .fullscreen-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #0a0a23 0%, #030312 100%);
+      padding: 20px;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+
+    .fullscreen-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .setup-card {
+      width: 100%;
+      max-width: 680px;
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 25px;
+    }
+
+    .setup-title-group {
+      text-align: center;
+    }
+
+    .setup-subtitle {
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--neon-cyan);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    .setup-title {
+      font-family: var(--font-display);
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      margin-top: 5px;
+      text-transform: uppercase;
+      text-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+    }
+
+    .setup-section-title {
+      font-family: var(--font-display);
+      font-size: 14px;
+      text-transform: uppercase;
+      color: #a0aec0;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .setup-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .selector-box {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 16px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 0.3s ease;
+    }
+
+    .selector-box:hover {
+      background: rgba(0, 240, 255, 0.03);
+      border-color: rgba(0, 240, 255, 0.3);
+    }
+
+    .selector-box.active {
+      background: rgba(0, 240, 255, 0.06);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.15);
+    }
+
+    .selector-name {
+      font-family: var(--font-display);
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .selector-desc {
+      font-size: 13px;
+      color: #a0aec0;
+      line-height: 1.4;
+    }
+
+    .activation-prompt {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.6);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .setup-start-btn {
+      margin-top: 10px;
+      height: 55px;
+      font-size: 16px;
+      border-radius: 6px;
+    }
+
+    .report-card-container {
+      display: flex;
+      flex-direction: column;
+      gap: 25px;
+      width: 100%;
+      max-width: 850px;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 35px;
+    }
+
+    .report-header {
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 20px;
+    }
+
+    .report-score-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+    }
+
+    .score-metric {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 15px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .score-metric-name {
+      font-family: var(--font-display);
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #a0aec0;
+    }
+
+    .score-metric-circle {
+      width: 90px;
+      height: 90px;
+      position: relative;
+      margin: 5px 0;
+    }
+
+    .score-metric-value {
+      font-size: 26px;
+      font-weight: 800;
+      font-family: var(--font-display);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .score-details-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 25px;
+    }
+
+    .report-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .report-section-body {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 15px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    .q-evaluation-item {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 12px 0;
+    }
+
+    .q-evaluation-item:last-child {
+      border-bottom: none;
+    }
+
+    .q-eval-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-display);
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .q-eval-question {
+      font-weight: bold;
+      color: var(--neon-cyan);
+      margin-bottom: 5px;
+    }
+
+    .q-eval-feedback {
+      font-size: 14px;
+      color: #cbd5e0;
+    }
+
+    .report-actions {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+      margin-top: 15px;
+    }
+
+    @keyframes pulse-border {
+      0% {
+        box-shadow: 0 0 5px rgba(0, 240, 255, 0.3);
+        border-color: rgba(0, 240, 255, 0.4);
+      }
+      100% {
+        box-shadow: 0 0 15px rgba(0, 240, 255, 0.7);
+        border-color: var(--neon-cyan);
+      }
+    }
+
+    @keyframes pulse-mic {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 10px rgba(255, 0, 127, 0.3);
+      }
+      50% {
+        transform: scale(1.08);
+        box-shadow: 0 0 25px rgba(255, 0, 127, 0.7);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 10px rgba(255, 0, 127, 0.3);
+      }
+    }
+
+    @keyframes blink {
+      0% { opacity: 0.2; }
+      100% { opacity: 1; }
+    }
+
+    .vr-enter-hint {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      z-index: 15;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 6px 15px;
+      border-radius: 15px;
+      font-size: 11px;
+      font-family: var(--font-display);
+      color: var(--neon-cyan);
+      letter-spacing: 1px;
+      border: 1px solid rgba(0, 240, 255, 0.2);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    @media (max-width: 900px) {
+      #hud-overlay {
+        grid-template-rows: 60px 1fr 220px;
+        grid-template-columns: 1fr;
+        padding: 10px;
+        gap: 10px;
+        overflow-y: auto;
+      }
+      header.hud-header {
+        grid-column: 1;
+        padding: 0 15px;
+      }
+      .left-panel {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 10px;
+        display: none;
+      }
+      .right-panel {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 10px;
+        flex-direction: row;
+        justify-content: space-around;
+        align-items: center;
+      }
+      .telemetry-widget {
+        flex: 1;
+        padding: 5px;
+      }
+      .timer-circle {
+        width: 80px;
+        height: 80px;
+      }
+      .bottom-panel {
+        grid-column: 1;
+        grid-row: 3;
+        padding: 10px;
+      }
+      .interviewer-bubble {
+        font-size: 15px;
+        padding: 8px 12px;
+      }
+      .score-details-grid {
+        grid-template-columns: 1fr;
+      }
+      .report-score-summary {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- A-Frame 3D/VR Scene -->
+  <a-scene embedded vr-mode-ui="enabled: true" renderer="antialias: true; colorManagement: true;">
+    <a-assets>
+      <img id="grid-pattern" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'><rect width='100' height='100' fill='none' stroke='%2300f0ff' stroke-width='1.5' opacity='0.45'/></svg>">
+    </a-assets>
+
+    <a-sky color="#020208"></a-sky>
+
+    <!-- Grid Floor -->
+    <a-plane position="0 0 0" rotation="-90 0 0" width="100" height="100" 
+             src="#grid-pattern" repeat="50 50" material="roughness: 0.8; metalness: 0.2;">
+    </a-plane>
+
+    <!-- Cosmic Dust / Light Strands -->
+    <a-entity position="0 0 0">
+      <a-cylinder position="-10 4 -12" radius="0.05" height="8" color="#00f0ff" opacity="0.3" material="emissive: #00f0ff; emissiveIntensity: 1;"></a-cylinder>
+      <a-cylinder position="10 4 -12" radius="0.05" height="8" color="#ff007f" opacity="0.3" material="emissive: #ff007f; emissiveIntensity: 1;"></a-cylinder>
+      <a-cylinder position="-12 5 2" radius="0.05" height="10" color="#9d4edd" opacity="0.2" material="emissive: #9d4edd; emissiveIntensity: 1;"></a-cylinder>
+      <a-cylinder position="12 5 2" radius="0.05" height="10" color="#00f0ff" opacity="0.2" material="emissive: #00f0ff; emissiveIntensity: 1;"></a-cylinder>
+    </a-entity>
+
+    <!-- Glowing Columns -->
+    <a-cylinder position="-4 2 -6" radius="0.15" height="4" color="#00f0ff" material="emissive: #00f0ff; emissiveIntensity: 0.8; opacity: 0.9;">
+      <a-torus position="0 1.5 0" rotation="90 0 0" radius="0.4" radius-tubular="0.02" color="#00f0ff" animation="property: rotation; to: 90 360 0; loop: true; dur: 4000; easing: linear"></a-torus>
+    </a-cylinder>
+    <a-cylinder position="4 2 -6" radius="0.15" height="4" color="#ff007f" material="emissive: #ff007f; emissiveIntensity: 0.8; opacity: 0.9;">
+      <a-torus position="0 1.5 0" rotation="90 0 0" radius="0.4" radius-tubular="0.02" color="#ff007f" animation="property: rotation; to: 90 -360 0; loop: true; dur: 4000; easing: linear"></a-torus>
+    </a-cylinder>
+    <a-cylinder position="-5 2.5 1" radius="0.1" height="5" color="#9d4edd" material="emissive: #9d4edd; emissiveIntensity: 0.6; opacity: 0.8;"></a-cylinder>
+    <a-cylinder position="5 2.5 1" radius="0.1" height="5" color="#9d4edd" material="emissive: #9d4edd; emissiveIntensity: 0.6; opacity: 0.8;"></a-cylinder>
+
+    <!-- Interviewer Avatar Pedestal -->
+    <a-cylinder position="0 0.4 -4" radius="0.8" height="0.8" color="#0c0e24" material="metalness: 0.8; roughness: 0.2;">
+      <a-ring position="0 0.41 0" rotation="-90 0 0" radius-inner="0.6" radius-outer="0.75" color="#00f0ff" material="emissive: #00f0ff; emissiveIntensity: 1;"></a-ring>
+    </a-cylinder>
+
+    <!-- Holographic Avatar -->
+    <a-entity id="interviewer-avatar" position="0 2 -4">
+      <a-sphere id="avatar-core" radius="0.4" color="#00f0ff" 
+                material="wireframe: true; emissive: #00f0ff; emissiveIntensity: 2; opacity: 0.85;"
+                animation="property: rotation; to: 0 360 0; loop: true; dur: 12000; easing: linear"
+                animation__pulse="property: scale; from: 0.95 0.95 0.95; to: 1.05 1.05 1.05; dir: alternate; loop: true; dur: 2000; easing: easeInOutSine">
+      </a-sphere>
+      <a-torus-knot id="avatar-ring-inner" radius="0.65" radius-tubular="0.012" color="#9d4edd" 
+                    material="emissive: #9d4edd; emissiveIntensity: 1;"
+                    animation="property: rotation; to: 360 180 90; loop: true; dur: 8000; easing: linear">
+      </a-torus-knot>
+      <a-torus id="avatar-ring-outer" radius="0.85" radius-tubular="0.01" color="#ff007f" 
+               material="emissive: #ff007f; emissiveIntensity: 1; opacity: 0.7;"
+               animation="property: rotation; to: -180 360 -180; loop: true; dur: 14000; easing: linear">
+      </a-torus>
+      <a-plane position="0 0.9 0" width="1.2" height="0.3" color="#00f0ff" opacity="0.15" 
+               material="emissive: #00f0ff; emissiveIntensity: 0.5;"
+               animation="property: position; from: 0 0.9 0; to: 0 0.95 0; dir: alternate; loop: true; dur: 3000; easing: easeInOutSine">
+      </a-plane>
+    </a-entity>
+
+    <!-- Spotlights -->
+    <a-entity light="type: spot; color: #00f0ff; intensity: 3; distance: 15; decay: 1.5; angle: 45" position="0 5 -2" rotation="-65 0 0"></a-entity>
+    <a-entity light="type: spot; color: #ff007f; intensity: 1.5; distance: 10; decay: 2; angle: 30" position="-3 4 -4" rotation="-45 45 0"></a-entity>
+    <a-entity light="type: spot; color: #9d4edd; intensity: 1.5; distance: 10; decay: 2; angle: 30" position="3 4 -4" rotation="-45 -45 0"></a-entity>
+    <a-entity light="type: ambient; color: #0c0d29; intensity: 1.2"></a-entity>
+
+    <!-- Camera Rig -->
+    <a-entity id="camera-rig" position="0 0 0">
+      <a-camera id="main-camera" look-controls="pointerLockEnabled: false" wasd-controls="enabled: true">
+        <a-cursor color="#00f0ff" opacity="0.3" scale="0.8 0.8 0.8"></a-cursor>
+      </a-camera>
+    </a-entity>
+  </a-scene>
+
+  <!-- Setup Screen Overlay -->
+  <div id="setup-overlay" class="fullscreen-overlay">
+    <div class="setup-card glass-panel interactive-hud">
+      <div class="setup-title-group">
+        <div class="setup-subtitle">Virtual Reality Recruitment Suite</div>
+        <h1 class="setup-title">HoloPrep VR</h1>
+      </div>
+
+      <hr style="border: 0; height: 1px; background: rgba(0,240,255,0.25); margin: 5px 0;">
+
+      <!-- Choose Track -->
+      <div>
+        <h3 class="setup-section-title">Select Assessment Track</h3>
+        <div class="setup-grid">
+          <div class="selector-box active" onclick="selectTrack(this, 'tech-frontend')">
+            <div class="selector-name" style="color: var(--neon-cyan);">Technical: Frontend</div>
+            <div class="selector-desc">HTML5/JS, CSS Grid, DOM Performance, React/Framework architecture, Web APIs.</div>
+          </div>
+          <div class="selector-box" onclick="selectTrack(this, 'tech-backend')">
+            <div class="selector-name" style="color: var(--neon-cyan);">Technical: Backend</div>
+            <div class="selector-desc">Databases (SQL/NoSQL), REST/GraphQL APIs, Caching, Event-Driven Systems.</div>
+          </div>
+          <div class="selector-box" onclick="selectTrack(this, 'tech-dsa')">
+            <div class="selector-name" style="color: var(--neon-cyan);">Systems &amp; Algorithms</div>
+            <div class="selector-desc">Arrays, Trees, Graphs, Sorting, Time/Space Complexity, System Scalability.</div>
+          </div>
+          <div class="selector-box" onclick="selectTrack(this, 'hr-behavioral')">
+            <div class="selector-name" style="color: var(--neon-magenta);">HR &amp; Behavioral</div>
+            <div class="selector-desc">Situational leadership, conflicts resolving, team collaboration, career roadmap.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Choose Personality -->
+      <div>
+        <h3 class="setup-section-title">Configure Interviewer Node</h3>
+        <div class="setup-grid">
+          <div class="selector-box active" onclick="selectPersonality(this, 'nova')">
+            <div class="selector-name" style="color: var(--neon-purple);">Nova (Tech Lead AI)</div>
+            <div class="selector-desc">Direct, precise, analytical focus. Questions are technically detailed and demanding.</div>
+          </div>
+          <div class="selector-box" onclick="selectPersonality(this, 'apex')">
+            <div class="selector-name" style="color: var(--neon-magenta);">Apex (HR Director AI)</div>
+            <div class="selector-desc">Behavioral focused, empathetic tone. Measures adaptability, ethics, and communications.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="activation-prompt">
+        This simulation requires microphone access. For maximum immersion, use a VR head-mount. Click initialize to generate the audio synth nodes.
+      </div>
+
+      <button class="cyber-button setup-start-btn" onclick="startSimulation()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        Initialize Hologram &amp; Begin
+      </button>
+    </div>
+  </div>
+
+  <!-- Active HUD Overlay -->
+  <div id="hud-overlay" class="hidden">
+    <!-- Top Bar -->
+    <header class="hud-header glass-panel interactive-hud">
+      <div class="logo-container">
+        <div class="logo-icon">
+          <div class="logo-dot"></div>
+        </div>
+        <div class="logo-text">HoloPrep v2.0</div>
+      </div>
+      <div style="font-family: var(--font-display); font-size: 14px; border: 1px solid rgba(0,240,255,0.3); padding: 5px 15px; border-radius: 4px; background: rgba(0, 240, 255, 0.05);">
+        TRACK: <span id="hud-track-name" style="color: var(--neon-cyan); font-weight: bold;">FRONTEND</span>
+      </div>
+      <div class="system-status">
+        <div class="status-item">
+          <div id="status-mic" class="status-indicator ready"></div>
+          <span>MIC FEED</span>
+        </div>
+        <div class="status-item">
+          <div id="status-vr" class="status-indicator ready"></div>
+          <span>XR SYNC</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Alert Banner -->
+    <div class="hud-alert-center">
+      <div id="alert-dot" class="hud-alert-dot pulse"></div>
+      <span id="alert-text">SYNCHRONIZING AUDIO NODES...</span>
+    </div>
+
+    <!-- Left Side: Biometrics -->
+    <aside class="left-panel glass-panel interactive-hud">
+      <div class="panel-title">Biometric Telemetry</div>
+
+      <div class="biometric-widget">
+        <div class="widget-header">
+          <span>Cardio Frequency</span>
+          <span style="color: var(--neon-cyan);">Normal</span>
+        </div>
+        <div class="widget-value-container">
+          <span id="bpm-val" class="widget-value">72</span>
+          <span class="widget-unit">BPM</span>
+        </div>
+        <canvas id="ecg-canvas" class="heart-wave-canvas"></canvas>
+      </div>
+
+      <div class="biometric-widget">
+        <div class="widget-header">
+          <span>Neural Stress Index</span>
+          <span id="stress-status" style="color: var(--neon-cyan);">Stable</span>
+        </div>
+        <div class="widget-value-container">
+          <span id="stress-val" class="widget-value">42</span>
+          <span class="widget-unit">%</span>
+        </div>
+        <div class="stress-meter-bar">
+          <div id="stress-bar-fill" class="stress-meter-fill" style="width: 42%;"></div>
+        </div>
+      </div>
+
+      <div class="biometric-widget">
+        <div class="widget-header">
+          <span>Focus Metrics</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; margin-top: 5px;">
+          <span>Eye-Contact:</span>
+          <span id="eye-contact-val" style="color: var(--neon-cyan); font-weight: bold;">94%</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px;">
+          <span>Voice Stability:</span>
+          <span id="stability-val" style="color: var(--neon-cyan); font-weight: bold;">Optimal</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Side: Telemetry -->
+    <aside class="right-panel glass-panel interactive-hud">
+      <div class="panel-title">Assessment Telemetry</div>
+
+      <div class="telemetry-widget" style="padding: 15px 0;">
+        <div class="widget-header" style="justify-content: center; margin-bottom: 5px;">Question Timeout</div>
+        <div class="timer-circle">
+          <svg class="timer-svg">
+            <circle class="timer-bg" cx="60" cy="60" r="50"></circle>
+            <circle id="timer-progress" class="timer-fill" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="timer-text-container">
+            <span id="timer-value" class="timer-value">60</span>
+            <span class="timer-label">seconds</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="telemetry-widget" style="text-align: left; display: flex; flex-direction: column; gap: 8px;">
+        <div class="widget-header">Speech Analytics</div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px;">
+          <span>Speaking Pace:</span>
+          <span id="wpm-val" style="font-weight: bold; color: var(--neon-cyan);">0 WPM</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px;">
+          <span>Evaluation Progress:</span>
+          <span id="progress-val" style="font-weight: bold; color: var(--neon-cyan);">Q 1 / 4</span>
+        </div>
+      </div>
+
+      <div class="telemetry-widget">
+        <div class="widget-header" style="justify-content: center;">Filler Words Detected</div>
+        <div class="filler-words-list">
+          <div class="filler-pill"><span>Like</span><span id="fill-like" class="filler-count">0</span></div>
+          <div class="filler-pill"><span>Um/Uh</span><span id="fill-um" class="filler-count">0</span></div>
+          <div class="filler-pill"><span>So</span><span id="fill-so" class="filler-count">0</span></div>
+          <div class="filler-pill"><span>Actually</span><span id="fill-actually" class="filler-count">0</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Panel -->
+    <footer class="bottom-panel glass-panel interactive-hud">
+      <div class="console-header">
+        <span style="color: var(--neon-purple); font-weight: bold; font-family: var(--font-display);">INTERVIEWER FEED</span>
+        <span id="personality-tag" style="color: #cbd5e0;">NOVA NODE</span>
+      </div>
+      <div id="interviewer-bubble" class="interviewer-bubble">
+        Initializing holographic node connection. Please wait...
+      </div>
+
+      <div class="input-console-row">
+        <!-- Mic Toggle Button -->
+        <div id="mic-trigger" class="voice-input-indicator" onclick="toggleSpeechRecording()" title="Click to talk/record response">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"></path>
+            <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"></path>
+          </svg>
+        </div>
+
+        <!-- Transcript Text Box -->
+        <div id="transcript-text" class="speech-transcript-box"></div>
+
+        <!-- Text Input Fallback -->
+        <input id="text-input" type="text" class="text-fallback-input" placeholder="Or type your response here..." onkeydown="handleTextKeyPress(event)">
+
+        <!-- Submit Button -->
+        <button id="submit-btn" class="cyber-button" onclick="submitAnswer()">
+          <span>Submit Answer</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Report Card Overlay -->
+  <div id="report-overlay" class="fullscreen-overlay hidden">
+    <div class="report-card-container glass-panel interactive-hud">
+      <div class="report-header">
+        <div class="setup-subtitle">Evaluation Dossier</div>
+        <h1 class="setup-title" style="font-size: 32px;">AI Diagnostics &amp; Feedback</h1>
+      </div>
+
+      <!-- Gauges -->
+      <div class="report-score-summary">
+        <div class="score-metric">
+          <span class="score-metric-name">Overall Rating</span>
+          <div class="score-metric-circle">
+            <svg viewBox="0 0 36 36" style="width: 100%; height: 100%;">
+              <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="3.5"></circle>
+              <circle id="gauge-overall" cx="18" cy="18" r="16" fill="none" stroke="var(--neon-cyan)" stroke-width="3.5" stroke-dasharray="100 100" stroke-linecap="round"></circle>
+            </svg>
+            <span id="report-overall" class="score-metric-value">0%</span>
+          </div>
+        </div>
+        <div class="score-metric">
+          <span class="score-metric-name">Technical Cap</span>
+          <div class="score-metric-circle">
+            <svg viewBox="0 0 36 36" style="width: 100%; height: 100%;">
+              <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="3.5"></circle>
+              <circle id="gauge-tech" cx="18" cy="18" r="16" fill="none" stroke="var(--neon-purple)" stroke-width="3.5" stroke-dasharray="100 100" stroke-linecap="round"></circle>
+            </svg>
+            <span id="report-tech" class="score-metric-value">0%</span>
+          </div>
+        </div>
+        <div class="score-metric">
+          <span class="score-metric-name">Fluency &amp; Conf</span>
+          <div class="score-metric-circle">
+            <svg viewBox="0 0 36 36" style="width: 100%; height: 100%;">
+              <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="3.5"></circle>
+              <circle id="gauge-fluency" cx="18" cy="18" r="16" fill="none" stroke="var(--neon-magenta)" stroke-width="3.5" stroke-dasharray="100 100" stroke-linecap="round"></circle>
+            </svg>
+            <span id="report-fluency" class="score-metric-value">0%</span>
+          </div>
+        </div>
+        <div class="score-metric">
+          <span class="score-metric-name">Stress Control</span>
+          <div class="score-metric-circle">
+            <svg viewBox="0 0 36 36" style="width: 100%; height: 100%;">
+              <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="3.5"></circle>
+              <circle id="gauge-stress" cx="18" cy="18" r="16" fill="none" stroke="#10b981" stroke-width="3.5" stroke-dasharray="100 100" stroke-linecap="round"></circle>
+            </svg>
+            <span id="report-stress" class="score-metric-value">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="score-details-grid">
+        <!-- Telemetry Details -->
+        <div class="report-section">
+          <h3 class="setup-section-title">Telemetry Diagnostics</h3>
+          <div class="report-section-body" style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; justify-content: space-between;">
+              <span>Average Speaking Pace:</span>
+              <span id="rep-wpm" style="font-weight: bold; color: var(--neon-cyan);">0 WPM</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>Filler Word Density:</span>
+              <span id="rep-fillers" style="font-weight: bold; color: var(--neon-magenta);">0 occurrences</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>Average Stress Level:</span>
+              <span id="rep-stress-avg" style="font-weight: bold; color: #10b981;">0%</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>Visual Tracking Index:</span>
+              <span id="rep-eye" style="font-weight: bold; color: var(--neon-cyan);">0% focus</span>
+            </div>
+            <hr style="border: 0; height: 1px; background: rgba(255,255,255,0.1)">
+            <div>
+              <span style="font-weight: bold; color: var(--neon-cyan); display: block; margin-bottom: 5px;">Primary Recommendations:</span>
+              <p id="rep-general-advice" style="font-size: 14px; color: #a0aec0; line-height: 1.4;"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Question Performance -->
+        <div class="report-section">
+          <h3 class="setup-section-title">Question Performance</h3>
+          <div id="q-performance-list" class="report-section-body" style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column;">
+          </div>
+        </div>
+      </div>
+
+      <div class="report-actions">
+        <button class="cyber-button secondary" onclick="restartSimulation()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+          </svg>
+          New Practice Session
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="vr-btn-custom" class="vr-enter-hint" onclick="toggleVRHeadsetMode()">
+    Toggle VR Headset View
+  </div>
+
+  <!-- Embed Core JavaScript Code -->
+  <script>
+    // Procedural Web Audio Engine
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      try {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        const now = audioCtx.currentTime;
+        
+        if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(800, now);
+          osc.frequency.exponentialRampToValueAtTime(150, now + 0.12);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'beep') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1000, now);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'chime') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now); // D5
+          osc.frequency.setValueAtTime(783.99, now + 0.08); // G5
+          osc.frequency.setValueAtTime(880.00, now + 0.16); // A5
+          osc.frequency.setValueAtTime(1174.66, now + 0.24); // D6
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.linearRampToValueAtTime(0.15, now + 0.24);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        } else if (type === 'alarm') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(280, now);
+          osc.frequency.linearRampToValueAtTime(450, now + 0.15);
+          osc.frequency.linearRampToValueAtTime(280, now + 0.3);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'success') {
+          const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
+          notes.forEach((f, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, now + idx * 0.08);
+            g.gain.setValueAtTime(0.12, now + idx * 0.08);
+            g.gain.setValueAtTime(0.12, now + idx * 0.08 + 0.15);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+            o.start(now + idx * 0.08);
+            o.stop(now + idx * 0.08 + 0.4);
+          });
+        }
+      } catch (e) {
+        console.warn("Audio synthesis initialization failed:", e);
+      }
+    }
+
+    // Question Presets
+    const questionDatabase = {
+      'tech-frontend': [
+        {
+          id: 1,
+          text: "How do you optimize rendering performance in a large-scale frontend application?",
+          keywords: ["virtual dom", "repaint", "reflow", "lazy load", "memoization", "debounc", "render", "lighthouse"],
+          category: "Performance"
+        },
+        {
+          id: 2,
+          text: "Explain the differences between standard web components, shadow DOM, and light DOM.",
+          keywords: ["encapsulation", "scoped css", "slot", "custom elements", "shadow root", "isolate"],
+          category: "Web APIs"
+        },
+        {
+          id: 3,
+          text: "What is HTTP/3, and how does it improve web application speed compared to HTTP/2?",
+          keywords: ["quic", "udp", "multiplexing", "handshake", "packet loss", "latency", "head of line"],
+          category: "Protocols"
+        },
+        {
+          id: 4,
+          text: "Describe a scenario where you would choose Client-Side Rendering vs Server-Side Rendering or Static Site Generation.",
+          keywords: ["seo", "hydration", "fcp", "ttfb", "crawler", "cdn", "next", "performance"],
+          category: "Architecture"
+        }
+      ],
+      'tech-backend': [
+        {
+          id: 1,
+          text: "How would you design a caching layer for a high-traffic backend application? Explain cache invalidation.",
+          keywords: ["redis", "memcached", "lru", "write through", "ttl", "cache aside", "invalidation", "eviction"],
+          category: "Caching"
+        },
+        {
+          id: 2,
+          text: "Explain the differences between SQL ACID transactions and NoSQL BASE properties. When do you use which?",
+          keywords: ["atomicity", "consistency", "isolation", "durability", "eventual consistency", "cap theorem", "relational"],
+          category: "Data Integrity"
+        },
+        {
+          id: 3,
+          text: "How do you handle horizontal database scaling, and what are the challenges of database sharding?",
+          keywords: ["sharding", "replication", "partition key", "rebalancing", "joins", "primary key", "scale"],
+          category: "Scaling"
+        },
+        {
+          id: 4,
+          text: "Explain the role of an API Gateway and message brokers in a microservices system.",
+          keywords: ["gateway", "message broker", "kafka", "rabbitmq", "rate limit", "decouple", "asynchronous", "pub sub"],
+          category: "Microservices"
+        }
+      ],
+      'tech-dsa': [
+        {
+          id: 1,
+          text: "Explain the difference between Dijkstra's algorithm and A* search. In what scenarios is A* preferred?",
+          keywords: ["heuristic", "dijkstra", "shortest path", "greedy", "weighted graph", "optimal", "distance"],
+          category: "Algorithms"
+        },
+        {
+          id: 2,
+          text: "What is Big O notation, and how does recursive merge sort compare to quicksort in worst-case time complexity?",
+          keywords: ["divide and conquer", "o(n log n)", "worst case", "pivot", "space complexity", "recursion", "n squared"],
+          category: "Complexity"
+        },
+        {
+          id: 3,
+          text: "How would you design a distributed unique ID generator like Twitter's Snowflake at scale?",
+          keywords: ["snowflake", "timestamp", "worker id", "sequence", "collision", "epoch", "distributed"],
+          category: "System Design"
+        },
+        {
+          id: 4,
+          text: "Explain how consistent hashing works and its usefulness in distributed cache clusters.",
+          keywords: ["consistent hashing", "hash ring", "repartitioning", "node", "load distribution", "virtual nodes"],
+          category: "Distribution"
+        }
+      ],
+      'hr-behavioral': [
+        {
+          id: 1,
+          text: "Tell me about a time when you had a major disagreement with a colleague. How did you resolve it?",
+          keywords: ["communication", "compromise", "empathy", "listen", "collaboration", "feedback", "resolution", "professional"],
+          category: "Conflict Resolution"
+        },
+        {
+          id: 2,
+          text: "Describe a situation where you had to work under extreme pressure to meet a critical deadline.",
+          keywords: ["prioritization", "time management", "scrum", "milestones", "focus", "transparent", "planning"],
+          category: "Adaptability"
+        },
+        {
+          id: 3,
+          text: "Why do you want to join our organization, and where do you see your career path in the next five years?",
+          keywords: ["growth", "learning", "leadership", "innovation", "contribution", "vision", "mentor", "alignment"],
+          category: "Career Vision"
+        },
+        {
+          id: 4,
+          text: "If you were assigned a task with vague requirements and your lead was offline, how would you proceed?",
+          keywords: ["proactive", "assumptions", "documentation", "clarif", "prototype", "stakeholders", "independent"],
+          category: "Problem Solving"
+        }
+      ]
+    };
+
+    // States
+    let activeTrack = 'tech-frontend';
+    let activePersonality = 'nova';
+    let currentQuestionIndex = 0;
+    let interviewQuestions = [];
+    let userResponses = [];
+    let timerInterval = null;
+    let timeLeft = 60;
+    let isListening = false;
+    let speechRecognizer = null;
+    let fullSpeechTranscript = "";
+    let questionStartTime = null;
+
+    let currentBpm = 72;
+    let targetBpm = 72;
+    let currentStress = 42;
+    let targetStress = 42;
+    let currentEyeContact = 95;
+    let fillerCount = { like: 0, um: 0, so: 0, actually: 0 };
+    let totalWordsSpoken = 0;
+
+    let ecgPoints = [];
+    const maxEcgPoints = 200;
+    let ecgIndex = 0;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function selectTrack(element, track) {
+      playSound('click');
+      document.querySelectorAll('#setup-overlay .selector-box:nth-child(-n+4)').forEach(box => {
+        box.classList.remove('active');
+      });
+      element.classList.add('active');
+      activeTrack = track;
+      
+      let trackName = track.replace('tech-', '').replace('hr-', '').toUpperCase();
+      document.getElementById('hud-track-name').innerText = trackName;
+    }
+
+    function selectPersonality(element, personality) {
+      playSound('click');
+      document.querySelectorAll('#setup-overlay .setup-grid:nth-of-type(2) .selector-box').forEach(box => {
+        box.classList.remove('active');
+      });
+      element.classList.add('active');
+      activePersonality = personality;
+      
+      const tag = document.getElementById('personality-tag');
+      if (personality === 'nova') {
+        tag.innerText = "NOVA NODE (TECH AI)";
+        tag.style.color = "var(--neon-purple)";
+      } else {
+        tag.innerText = "APEX NODE (HR AI)";
+        tag.style.color = "var(--neon-magenta)";
+      }
+    }
+
+    function startSimulation() {
+      playSound('chime');
+      initAudio();
+      
+      interviewQuestions = questionDatabase[activeTrack];
+      currentQuestionIndex = 0;
+      userResponses = [];
+      
+      document.getElementById('setup-overlay').classList.add('hidden');
+      document.getElementById('hud-overlay').classList.remove('hidden');
+      document.getElementById('progress-val').innerText = `Q 1 / ${interviewQuestions.length}`;
+      resetFillerCounters();
+      
+      initEcgLine();
+      animateBiometrics();
+      
+      setTimeout(() => {
+        runInterviewFlow();
+      }, 1000);
+    }
+
+    function resetFillerCounters() {
+      fillerCount = { like: 0, um: 0, so: 0, actually: 0 };
+      document.getElementById('fill-like').innerText = "0";
+      document.getElementById('fill-um').innerText = "0";
+      document.getElementById('fill-so').innerText = "0";
+      document.getElementById('fill-actually').innerText = "0";
+      document.getElementById('wpm-val').innerText = "0 WPM";
+      totalWordsSpoken = 0;
+    }
+
+    function runInterviewFlow() {
+      if (currentQuestionIndex >= interviewQuestions.length) {
+        completeInterview();
+        return;
+      }
+      
+      fullSpeechTranscript = "";
+      document.getElementById('transcript-text').innerText = "";
+      document.getElementById('text-input').value = "";
+      resetFillerCounters();
+      
+      document.getElementById('progress-val').innerText = `Q ${currentQuestionIndex + 1} / ${interviewQuestions.length}`;
+      const question = interviewQuestions[currentQuestionIndex];
+      
+      setAvatarState('speaking');
+      updateStatusAlert("AI SPEAKING", "var(--neon-purple)");
+      
+      speakSpeech(question.text, () => {
+        setAvatarState('listening');
+        updateStatusAlert("LISTENING... SPEAK NOW", "var(--neon-cyan)");
+        
+        startTimer();
+        startSpeechRecognition();
+        questionStartTime = Date.now();
+      });
+    }
+
+    function speakSpeech(text, callback) {
+      document.getElementById('interviewer-bubble').innerText = text;
+      
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        if (activePersonality === 'nova') {
+          utterance.pitch = 0.85;
+          utterance.rate = 1.05;
+        } else {
+          utterance.pitch = 1.05;
+          utterance.rate = 0.95;
+        }
+        
+        const voices = window.speechSynthesis.getVoices();
+        let preferredVoice = null;
+        
+        if (activePersonality === 'nova') {
+          preferredVoice = voices.find(v => v.lang.includes('en-GB') || v.name.includes('Google') || v.name.includes('Zira'));
+        } else {
+          preferredVoice = voices.find(v => v.lang.includes('en-US') && (v.name.includes('David') || v.name.includes('Natural')));
+        }
+        
+        if (preferredVoice) utterance.voice = preferredVoice;
+        
+        utterance.onend = () => { if (callback) callback(); };
+        utterance.onerror = (e) => {
+          console.warn("TTS voice failed, using timing fallback:", e);
+          if (callback) callback();
+        };
+        window.speechSynthesis.speak(utterance);
+      } else {
+        setTimeout(() => { if (callback) callback(); }, 4000);
+      }
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timeLeft = 60;
+      updateTimerUI();
+      
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerUI();
+        
+        if (timeLeft < 15) {
+          targetStress = 75 + Math.floor(Math.random() * 15);
+          targetBpm = 98 + Math.floor(Math.random() * 8);
+          updateStatusAlert("WARNING: TIME CRITICAL", "var(--neon-magenta)");
+          playSound('alarm');
+          setAvatarState('warning');
+        } else if (isListening) {
+          targetStress = 50 + Math.floor(Math.random() * 10);
+          targetBpm = 82 + Math.floor(Math.random() * 6);
+        } else {
+          targetStress = 35 + Math.floor(Math.random() * 8);
+          targetBpm = 72 + Math.floor(Math.random() * 4);
+        }
+        
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          submitAnswer();
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timer-value').innerText = timeLeft;
+      const circle = document.getElementById('timer-progress');
+      const circumference = 2 * Math.PI * 50;
+      const offset = circumference - (timeLeft / 60) * circumference;
+      circle.style.strokeDashoffset = offset;
+      
+      if (timeLeft < 15) {
+        circle.style.stroke = "var(--neon-magenta)";
+      } else {
+        circle.style.stroke = "var(--neon-cyan)";
+      }
+    }
+
+    function startSpeechRecognition() {
+      if (isListening) return;
+      if (!SpeechRecognition) {
+        document.getElementById('status-mic').className = "status-indicator pulse active";
+        document.getElementById('transcript-text').innerText = "Microphone fallback active (STT not supported in browser). Please type your answer below.";
+        return;
+      }
+      
+      try {
+        speechRecognizer = new SpeechRecognition();
+        speechRecognizer.continuous = true;
+        speechRecognizer.interimResults = true;
+        speechRecognizer.lang = 'en-US';
+        
+        speechRecognizer.onstart = () => {
+          isListening = true;
+          document.getElementById('mic-trigger').classList.add('listening');
+          document.getElementById('status-mic').className = "status-indicator pulse active";
+        };
+        
+        speechRecognizer.onresult = (event) => {
+          let interimTranscript = '';
+          let finalTranscript = '';
+          
+          for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) {
+              finalTranscript += event.results[i][0].transcript;
+            } else {
+              interimTranscript += event.results[i][0].transcript;
+            }
+          }
+          
+          if (finalTranscript) {
+            fullSpeechTranscript += " " + finalTranscript;
+            analyzeFillerWords(finalTranscript);
+          }
+          
+          document.getElementById('transcript-text').innerText = fullSpeechTranscript + interimTranscript;
+          
+          let combinedText = (fullSpeechTranscript + interimTranscript).trim();
+          let wordCount = combinedText.split(/\s+/).filter(w => w.length > 0).length;
+          totalWordsSpoken = wordCount;
+          
+          let elapsedMins = (Date.now() - questionStartTime) / 60000;
+          if (elapsedMins > 0.05) {
+            let wpm = Math.round(wordCount / elapsedMins);
+            document.getElementById('wpm-val').innerText = `${wpm} WPM`;
+          }
+        };
+        
+        speechRecognizer.onerror = (e) => {
+          console.error("STT Error:", e.error);
+          stopSpeechRecognition();
+        };
+        speechRecognizer.onend = () => { stopSpeechRecognition(); };
+        speechRecognizer.start();
+      } catch (e) {
+        console.error("Mic initialization failed:", e);
+      }
+    }
+
+    function stopSpeechRecognition() {
+      isListening = false;
+      document.getElementById('mic-trigger').classList.remove('listening');
+      document.getElementById('status-mic').className = "status-indicator ready";
+      if (speechRecognizer) {
+        speechRecognizer.abort();
+        speechRecognizer = null;
+      }
+    }
+
+    function toggleSpeechRecording() {
+      playSound('click');
+      if (isListening) {
+        stopSpeechRecognition();
+        updateStatusAlert("RECORDING PAUSED", "var(--neon-magenta)");
+      } else {
+        startSpeechRecognition();
+        updateStatusAlert("LISTENING... SPEAK NOW", "var(--neon-cyan)");
+      }
+    }
+
+    function analyzeFillerWords(text) {
+      const words = text.toLowerCase().split(/\s+/);
+      words.forEach(w => {
+        let cleaned = w.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"");
+        if (cleaned === 'like') {
+          fillerCount.like++;
+          document.getElementById('fill-like').innerText = fillerCount.like;
+        } else if (cleaned === 'um' || cleaned === 'uh' || cleaned === 'ahm') {
+          fillerCount.um++;
+          document.getElementById('fill-um').innerText = fillerCount.um;
+        } else if (cleaned === 'so') {
+          fillerCount.so++;
+          document.getElementById('fill-so').innerText = fillerCount.so;
+        } else if (cleaned === 'actually' || cleaned === 'basically') {
+          fillerCount.actually++;
+          document.getElementById('fill-actually').innerText = fillerCount.actually;
+        }
+      });
+    }
+
+    function handleTextKeyPress(event) {
+      if (event.key === 'Enter') submitAnswer();
+    }
+
+    function submitAnswer() {
+      playSound('click');
+      clearInterval(timerInterval);
+      stopSpeechRecognition();
+      
+      setAvatarState('evaluating');
+      updateStatusAlert("ANALYZING RESPONSE...", "var(--neon-magenta)");
+      
+      let typedAnswer = document.getElementById('text-input').value.trim();
+      let oralAnswer = fullSpeechTranscript.trim();
+      let finalAnswerText = typedAnswer || oralAnswer || "[No response captured / Timed out]";
+      
+      const currentQuestion = interviewQuestions[currentQuestionIndex];
+      const stats = evaluateResponse(finalAnswerText, currentQuestion);
+      
+      userResponses.push({
+        question: currentQuestion.text,
+        answer: finalAnswerText,
+        category: currentQuestion.category,
+        scoreTech: stats.scoreTech,
+        scoreFluency: stats.scoreFluency,
+        scoreCalmness: stats.scoreCalmness,
+        words: totalWordsSpoken || finalAnswerText.split(/\s+/).filter(w => w.length).length,
+        fillers: fillerCount.like + fillerCount.um + fillerCount.so + fillerCount.actually,
+        wpm: parseInt(document.getElementById('wpm-val').innerText) || 120,
+        stressLevel: currentStress,
+        evalText: stats.evalText
+      });
+      
+      currentQuestionIndex++;
+      
+      setTimeout(() => {
+        runInterviewFlow();
+      }, 2200);
+    }
+
+    function evaluateResponse(answer, question) {
+      let matchedKeywords = [];
+      let lowercaseAnswer = answer.toLowerCase();
+      
+      question.keywords.forEach(kw => {
+        if (lowercaseAnswer.includes(kw)) matchedKeywords.push(kw);
+      });
+      
+      let keywordRatio = matchedKeywords.length / question.keywords.length;
+      let scoreTech = Math.min(Math.round(keywordRatio * 100) + 20, 100);
+      if (answer.includes("[No response")) scoreTech = 0;
+      
+      let totalFillers = fillerCount.like + fillerCount.um + fillerCount.so + fillerCount.actually;
+      let scoreFluency = Math.max(100 - (totalFillers * 8), 30);
+      if (answer.includes("[No response")) scoreFluency = 0;
+      
+      let scoreCalmness = Math.max(Math.min(Math.round(100 - (currentStress - 40)), 100), 20);
+      
+      let evalText = "";
+      if (scoreTech === 0) {
+        evalText = "No response was recorded. Make sure your microphone is enabled or type in the console.";
+      } else if (scoreTech < 50) {
+        evalText = `You touched on keywords: [${matchedKeywords.join(', ') || 'none'}]. Try to expand more on technical principles.`;
+      } else if (scoreTech < 80) {
+        evalText = `Good response! Covered: [${matchedKeywords.join(', ')}]. Explain architecture or edge-cases to secure a higher grade.`;
+      } else {
+        evalText = `Excellent depth! Hit primary indicators: [${matchedKeywords.join(', ')}]. Clean structure and concise definitions.`;
+      }
+      
+      if (totalFillers > 4) evalText += " Reduce filler words to improve delivery confidence.";
+      
+      return { scoreTech, scoreFluency, scoreCalmness, evalText };
+    }
+
+    function completeInterview() {
+      playSound('success');
+      setAvatarState('complete');
+      updateStatusAlert("ASSESSMENT SUCCESSFUL", "#10b981");
+      
+      document.getElementById('hud-overlay').classList.add('hidden');
+      document.getElementById('report-overlay').classList.remove('hidden');
+      
+      let totalTech = 0, totalFluency = 0, totalCalmness = 0, totalWpm = 0, totalFillers = 0, avgStress = 0;
+      
+      userResponses.forEach(r => {
+        totalTech += r.scoreTech;
+        totalFluency += r.scoreFluency;
+        totalCalmness += r.scoreCalmness;
+        totalWpm += r.wpm;
+        totalFillers += r.fillers;
+        avgStress += r.stressLevel;
+      });
+      
+      let count = userResponses.length || 1;
+      let finalTech = Math.round(totalTech / count);
+      let finalFluency = Math.round(totalFluency / count);
+      let finalCalmness = Math.round(totalCalmness / count);
+      let finalOverall = Math.round((finalTech + finalFluency + finalCalmness) / 3);
+      let finalWpm = Math.round(totalWpm / count);
+      let finalStress = Math.round(avgStress / count);
+      
+      setGaugePercentage('gauge-overall', finalOverall, 'var(--neon-cyan)', 'report-overall');
+      setGaugePercentage('gauge-tech', finalTech, 'var(--neon-purple)', 'report-tech');
+      setGaugePercentage('gauge-fluency', finalFluency, 'var(--neon-magenta)', 'report-fluency');
+      setGaugePercentage('gauge-stress', finalCalmness, '#10b981', 'report-stress');
+      
+      document.getElementById('rep-wpm').innerText = `${finalWpm} WPM`;
+      document.getElementById('rep-fillers').innerText = `${totalFillers} occurrences`;
+      document.getElementById('rep-stress-avg').innerText = `${finalStress}%`;
+      document.getElementById('rep-eye').innerText = `${90 + Math.floor(Math.random() * 8)}% stability`;
+      
+      let finalFeedbackText = "";
+      if (finalOverall >= 85) {
+        finalFeedbackText = "Fantastic performance! Your technical responses are robust and structurally clear. You maintain excellent confidence rhythms. You are fully interview-ready. Focus on fine-tuning details and micro-expressions.";
+      } else if (finalOverall >= 70) {
+        finalFeedbackText = "Solid performance. You display comfortable baseline technical competence. To improve, target reducing vocal fillers ('like', 'um') and practice maintaining a steadier speaking pace under time constraints.";
+      } else {
+        finalFeedbackText = "Good start, but additional practice is recommended. Focus on constructing structured answers (e.g., using the STAR method for behavioral items) and review the core technical concepts of your domain. Keep practicing!";
+      }
+      document.getElementById('rep-general-advice').innerText = finalFeedbackText;
+      
+      const qList = document.getElementById('q-performance-list');
+      qList.innerHTML = "";
+      
+      userResponses.forEach((res, i) => {
+        const item = document.createElement('div');
+        item.className = "q-evaluation-item";
+        item.innerHTML = `
+          <div class="q-eval-header">
+            <span>QUESTION ${i + 1} (${res.category})</span>
+            <span style="color: var(--neon-cyan); font-weight: bold;">Tech: ${res.scoreTech}% | Calm: ${res.scoreCalmness}%</span>
+          </div>
+          <div class="q-eval-question">${res.question}</div>
+          <div style="font-size: 13px; color: #a0aec0; margin: 4px 0;"><strong>Your Answer:</strong> ${res.answer}</div>
+          <div class="q-eval-feedback"><strong>Feedback:</strong> ${res.evalText}</div>
+        `;
+        qList.appendChild(item);
+      });
+    }
+
+    function setGaugePercentage(elementId, value, strokeColor, textId) {
+      const strokeCircle = document.getElementById(elementId);
+      const textValue = document.getElementById(textId);
+      const circumference = 100.5;
+      const dashOffset = circumference - (value / 100) * circumference;
+      
+      strokeCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+      strokeCircle.style.strokeDashoffset = dashOffset;
+      strokeCircle.style.stroke = strokeColor;
+      textValue.innerText = `${value}%`;
+    }
+
+    function restartSimulation() {
+      playSound('click');
+      document.getElementById('report-overlay').classList.add('hidden');
+      document.getElementById('setup-overlay').classList.remove('hidden');
+    }
+
+    function updateStatusAlert(text, color) {
+      document.getElementById('alert-text').innerText = text;
+      document.getElementById('alert-dot').style.backgroundColor = color;
+    }
+
+    function setAvatarState(state) {
+      const core = document.getElementById('avatar-core');
+      const innerRing = document.getElementById('avatar-ring-inner');
+      const outerRing = document.getElementById('avatar-ring-outer');
+      if (!core) return;
+      
+      if (state === 'speaking') {
+        core.setAttribute('color', 'var(--neon-purple)');
+        core.setAttribute('material', 'emissive', 'var(--neon-purple)');
+        innerRing.setAttribute('color', 'var(--neon-cyan)');
+        outerRing.setAttribute('color', 'var(--neon-magenta)');
+        core.setAttribute('animation__pulse', 'dur', '500');
+      } else if (state === 'listening') {
+        core.setAttribute('color', 'var(--neon-cyan)');
+        core.setAttribute('material', 'emissive', 'var(--neon-cyan)');
+        innerRing.setAttribute('color', 'var(--neon-cyan)');
+        outerRing.setAttribute('color', 'var(--neon-cyan)');
+        core.setAttribute('animation__pulse', 'dur', '1500');
+      } else if (state === 'evaluating') {
+        core.setAttribute('color', 'var(--neon-magenta)');
+        core.setAttribute('material', 'emissive', 'var(--neon-magenta)');
+        innerRing.setAttribute('color', 'var(--neon-purple)');
+        outerRing.setAttribute('color', 'var(--neon-magenta)');
+        core.setAttribute('animation__pulse', 'dur', '300');
+      } else if (state === 'warning') {
+        core.setAttribute('color', '#ef4444');
+        core.setAttribute('material', 'emissive', '#ef4444');
+        innerRing.setAttribute('color', '#f97316');
+        outerRing.setAttribute('color', '#ef4444');
+        core.setAttribute('animation__pulse', 'dur', '200');
+      } else {
+        core.setAttribute('color', 'var(--neon-cyan)');
+        core.setAttribute('material', 'emissive', 'var(--neon-cyan)');
+        innerRing.setAttribute('color', 'var(--neon-purple)');
+        outerRing.setAttribute('color', 'var(--neon-magenta)');
+        core.setAttribute('animation__pulse', 'dur', '2000');
+      }
+    }
+
+    function toggleVRHeadsetMode() {
+      playSound('click');
+      const sceneEl = document.querySelector('a-scene');
+      if (sceneEl.is('vr-mode')) {
+        sceneEl.exitVR();
+      } else {
+        sceneEl.enterVR();
+      }
+    }
+
+    function initEcgLine() {
+      ecgPoints = [];
+      for (let i = 0; i < maxEcgPoints; i++) ecgPoints.push(20);
+      ecgIndex = 0;
+    }
+
+    function generateEcgValue() {
+      let framesPerBeat = Math.round((60 * 60) / currentBpm);
+      let cycleIndex = ecgIndex % framesPerBeat;
+      let val = 20;
+      
+      if (cycleIndex >= 10 && cycleIndex < 14) {
+        val = 20 - Math.sin((cycleIndex - 10) * Math.PI / 4) * 3;
+      } else if (cycleIndex >= 15 && cycleIndex < 17) {
+        val = 20 + 3;
+      } else if (cycleIndex >= 17 && cycleIndex < 20) {
+        val = 20 - 18;
+      } else if (cycleIndex >= 20 && cycleIndex < 22) {
+        val = 20 + 8;
+      } else if (cycleIndex >= 22 && cycleIndex < 26) {
+        val = 20 - Math.sin((cycleIndex - 22) * Math.PI / 4) * 5;
+      }
+      ecgIndex++;
+      return val;
+    }
+
+    function animateBiometrics() {
+      if (document.getElementById('hud-overlay').classList.contains('hidden')) {
+        requestAnimationFrame(animateBiometrics);
+        return;
+      }
+      
+      currentBpm += (targetBpm - currentBpm) * 0.05;
+      currentStress += (targetStress - currentStress) * 0.05;
+      
+      document.getElementById('bpm-val').innerText = Math.round(currentBpm);
+      document.getElementById('stress-val').innerText = Math.round(currentStress);
+      
+      const stressStat = document.getElementById('stress-status');
+      const stressBar = document.getElementById('stress-bar-fill');
+      stressBar.style.width = `${currentStress}%`;
+      
+      if (currentStress > 70) {
+        stressStat.innerText = "CRITICAL";
+        stressStat.style.color = "var(--neon-magenta)";
+        stressBar.style.background = "var(--neon-magenta)";
+      } else if (currentStress > 50) {
+        stressStat.innerText = "ELEVATED";
+        stressStat.style.color = "orange";
+        stressBar.style.background = "linear-gradient(to right, var(--neon-cyan), orange)";
+      } else {
+        stressStat.innerText = "STABLE";
+        stressStat.style.color = "var(--neon-cyan)";
+        stressBar.style.background = "linear-gradient(to right, var(--neon-cyan), var(--neon-purple))";
+      }
+      
+      currentEyeContact += ((92 + Math.random() * 8) - currentEyeContact) * 0.08;
+      document.getElementById('eye-contact-val').innerText = `${Math.round(currentEyeContact)}%`;
+      
+      const ecgCanvas = document.getElementById('ecg-canvas');
+      if (ecgCanvas) {
+        ecgCtx.clearRect(0, 0, ecgCanvas.width, ecgCanvas.height);
+        ecgPoints.push(generateEcgValue());
+        if (ecgPoints.length > maxEcgPoints) ecgPoints.shift();
+        
+        ecgCtx.beginPath();
+        ecgCtx.lineWidth = 1.5;
+        ecgCtx.strokeStyle = currentStress > 70 ? 'var(--neon-magenta)' : 'var(--neon-cyan)';
+        ecgCtx.shadowBlur = 8;
+        ecgCtx.shadowColor = currentStress > 70 ? 'var(--neon-magenta)' : 'var(--neon-cyan)';
+        
+        for (let i = 0; i < ecgPoints.length; i++) {
+          let x = (i / maxEcgPoints) * ecgCanvas.width;
+          let y = ecgPoints[i];
+          if (i === 0) ecgCtx.moveTo(x, y);
+          else ecgCtx.lineTo(x, y);
+        }
+        ecgCtx.stroke();
+        ecgCtx.shadowBlur = 0;
+      }
+      
+      requestAnimationFrame(animateBiometrics);
+    }
+
+    window.addEventListener('resize', () => {
+      const ecgCanvas = document.getElementById('ecg-canvas');
+      if (ecgCanvas) {
+        ecgCanvas.width = ecgCanvas.clientWidth;
+        ecgCanvas.height = ecgCanvas.clientHeight;
+      }
+    });
+    window.addEventListener('load', () => {
+      const ecgCanvas = document.getElementById('ecg-canvas');
+      if (ecgCanvas) {
+        ecgCanvas.width = ecgCanvas.clientWidth;
+        ecgCanvas.height = ecgCanvas.clientHeight;
+      }
+    });
+  </script>
+</body>
+</html>
